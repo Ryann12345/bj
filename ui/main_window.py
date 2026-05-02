@@ -159,6 +159,8 @@ class MainWindow(QMainWindow):
         note = self.note_service.get_note(note_id)
         if note:
             self._current_note_id = note_id
+            self.center_panel.clear_note()
+            self.right_panel.clear_note()
             self.center_panel.load_note(note)
             self.right_panel.load_note(note)
             self.statusBar().showMessage(f'已打开: {note.title}')

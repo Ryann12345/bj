@@ -48,6 +48,8 @@ class NoteCardWidget(QFrame):
             color: {ThemeColors.TEXT_PRIMARY if self._is_selected else ThemeColors.TEXT_SECONDARY};
         ''')
         title_label.setObjectName('cardTitle')
+        title_label.setWordWrap(True)
+        title_label.setMaximumHeight(40)
         top_row.addWidget(title_label, 1)
         
         time_label = QLabel(self.note.updated_at.strftime('%m-%d %H:%M'))
@@ -73,6 +75,8 @@ class NoteCardWidget(QFrame):
                         color: {ThemeColors.TEXT_MUTED};
                     ''')
                     preview_label.setObjectName('cardPreview')
+                    preview_label.setWordWrap(True)
+                    preview_label.setMaximumHeight(32)
                     bottom_row.addWidget(preview_label, 1)
             
             if self.note.tags:

@@ -253,7 +253,7 @@ class TagsSection(QFrame):
         add_btn.setStyleSheet(f'''
             QPushButton {{
                 background-color: {ThemeColors.ACCENT_TEAL};
-                color: {ThemeColors.BG_PRIMARY};
+                color: white;
                 border: none;
                 border-radius: {ThemeRadius.MD};
                 padding: 8px 12px;
@@ -430,12 +430,15 @@ class LinksSection(QFrame):
         
         links_layout.addWidget(self.outgoing_container)
         
-        divider = QFrame()
-        divider.setFrameShape(QFrame.HLine)
-        divider.setStyleSheet(f'background-color: {ThemeColors.BORDER_SUBTLE};')
-        divider.setMaximumHeight(1)
-        divider.setContentsMargins(12, 0, 12, 0)
-        links_layout.addWidget(divider)
+        spacer = QFrame()
+        spacer.setMinimumHeight(8)
+        spacer.setMaximumHeight(8)
+        spacer.setStyleSheet(f'''
+            background-color: transparent;
+            border-top: 1px solid {ThemeColors.BORDER_SUBTLE};
+            margin: 0 16px;
+        ''')
+        links_layout.addWidget(spacer)
         
         incoming_label = QLabel('入站链接')
         incoming_label.setStyleSheet(f'''
