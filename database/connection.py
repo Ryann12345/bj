@@ -41,9 +41,13 @@ class DatabaseConnection:
                 content TEXT DEFAULT '',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                is_favorite BOOLEAN DEFAULT 0
+                is_favorite BOOLEAN DEFAULT 0,
+                is_deleted BOOLEAN DEFAULT 0,
+                deleted_at TIMESTAMP
             )
         ''')
+        
+        self._migrate_database()
         
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS tags (
@@ -91,6 +95,21 @@ class DatabaseConnection:
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_note_links_from ON note_links(from_note_id)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_note_links_to ON note_links(to_note_title)')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_recent_notes_accessed_at ON recent_notes(accessed_at)')
+        
+        self._connection.commit()
+    
+    def _migrate_database(self):
+        cursor = self._connection.cursor()
+        
+        try:
+            cursor.execute('ALTER TABLE notes ADD COLUMN is_deleted BOOLEAN DEFAULT 0')
+        except sqlite3.OperationalError:
+            pass
+        
+        try:
+            cursor.execute('ALTER TABLE notes ADD COLUMN deleted_at TIMESTAMP')
+        except sqlite3.OperationalError:
+            pass
         
         self._connection.commit()
     

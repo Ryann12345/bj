@@ -1,29 +1,31 @@
 class ThemeColors:
-    BG_PRIMARY = '#1e1e2e'
-    BG_SECONDARY = '#1a1a2e'
-    BG_TERTIARY = '#11111b'
-    BG_HOVER = '#313244'
-    BG_ACTIVE = '#45475a'
+    BG_PRIMARY = '#fafafa'
+    BG_SECONDARY = '#f5f5f5'
+    BG_TERTIARY = '#f0f0f0'
+    BG_HOVER = '#e8e8e8'
+    BG_ACTIVE = '#e0e0e0'
     
-    TEXT_PRIMARY = '#cdd6f4'
-    TEXT_SECONDARY = '#a6adc8'
-    TEXT_MUTED = '#6c7086'
-    TEXT_ACCENT = '#89dceb'
+    TEXT_PRIMARY = '#1a1a2e'
+    TEXT_SECONDARY = '#4a4a5e'
+    TEXT_MUTED = '#8a8a9e'
+    TEXT_ACCENT = '#2563eb'
     
-    ACCENT_PRIMARY = '#89b4fa'
-    ACCENT_SECONDARY = '#a6e3a1'
-    ACCENT_WARNING = '#f9e2af'
-    ACCENT_ERROR = '#f38ba8'
-    ACCENT_ORANGE = '#fab387'
-    ACCENT_PURPLE = '#cba6f7'
-    ACCENT_TEAL = '#94e2d5'
+    ACCENT_PRIMARY = '#2563eb'
+    ACCENT_SECONDARY = '#059669'
+    ACCENT_WARNING = '#d97706'
+    ACCENT_ERROR = '#dc2626'
+    ACCENT_ORANGE = '#ea580c'
+    ACCENT_PURPLE = '#7c3aed'
+    ACCENT_TEAL = '#0d9488'
     
-    BORDER_SUBTLE = '#313244'
-    BORDER_MEDIUM = '#45475a'
-    BORDER_STRONG = '#585b70'
+    BORDER_SUBTLE = '#e5e7eb'
+    BORDER_MEDIUM = '#d1d5db'
+    BORDER_STRONG = '#9ca3af'
     
-    OVERLAY = 'rgba(17, 17, 27, 0.9)'
-    SHADOW = 'rgba(0, 0, 0, 0.3)'
+    OVERLAY = 'rgba(0, 0, 0, 0.5)'
+    SHADOW = 'rgba(0, 0, 0, 0.1)'
+    CARD_SHADOW = 'rgba(0, 0, 0, 0.05)'
+    HOVER_SHADOW = 'rgba(0, 0, 0, 0.1)'
 
 
 class ThemeSpacing:
@@ -86,7 +88,7 @@ def get_stylesheet() -> str:
     }}
     
     QMenuBar {{
-        background-color: {c.BG_SECONDARY};
+        background-color: {c.BG_PRIMARY};
         border-bottom: 1px solid {c.BORDER_SUBTLE};
         padding: {s.SM} {s.MD};
     }}
@@ -105,8 +107,8 @@ def get_stylesheet() -> str:
     }}
     
     QMenu {{
-        background-color: {c.BG_SECONDARY};
-        border: 1px solid {c.BORDER_MEDIUM};
+        background-color: {c.BG_PRIMARY};
+        border: 1px solid {c.BORDER_SUBTLE};
         border-radius: {r.LG};
         padding: {s.SM};
     }}
@@ -173,23 +175,24 @@ def get_stylesheet() -> str:
     }}
     
     QLineEdit {{
-        background-color: {c.BG_TERTIARY};
-        border: 1px solid transparent;
+        background-color: {c.BG_SECONDARY};
+        border: 1px solid {c.BORDER_SUBTLE};
         border-radius: {r.LG};
         padding: {s.LG} {s.XL};
         color: {c.TEXT_PRIMARY};
         font-size: {f.SIZE_LG};
         selection-background-color: {c.ACCENT_PRIMARY};
         selection-color: {c.BG_PRIMARY};
+        transition: all 0.2s ease;
     }}
     
     QLineEdit:hover {{
-        background-color: {c.BG_SECONDARY};
-        border: 1px solid {c.BORDER_SUBTLE};
+        background-color: {c.BG_PRIMARY};
+        border: 1px solid {c.BORDER_MEDIUM};
     }}
     
     QLineEdit:focus {{
-        background-color: {c.BG_SECONDARY};
+        background-color: {c.BG_PRIMARY};
         border: 1px solid {c.ACCENT_PRIMARY};
     }}
     
@@ -233,7 +236,7 @@ def get_stylesheet() -> str:
     
     QListWidget::item:selected {{
         background-color: {c.BG_HOVER};
-        border: 1px solid {c.BORDER_MEDIUM};
+        border: 1px solid {c.ACCENT_PRIMARY};
     }}
     
     QListWidget::item:hover:!selected {{
@@ -242,7 +245,7 @@ def get_stylesheet() -> str:
     }}
     
     QPushButton {{
-        background-color: {c.BG_SECONDARY};
+        background-color: {c.BG_PRIMARY};
         border: 1px solid {c.BORDER_SUBTLE};
         border-radius: {r.LG};
         padding: {s.MD} {s.XL};
@@ -250,6 +253,7 @@ def get_stylesheet() -> str:
         color: {c.TEXT_SECONDARY};
         font-size: {f.SIZE_SM};
         font-weight: {f.WEIGHT_MEDIUM};
+        transition: all 0.2s ease;
     }}
     
     QPushButton:hover {{
@@ -287,8 +291,8 @@ def get_stylesheet() -> str:
     }}
     
     QPushButton[class="danger"]:hover {{
-        background-color: #f5c2e7;
-        border-color: #f5c2e7;
+        background-color: #ef4444;
+        border-color: #ef4444;
     }}
     
     QPushButton[class="ghost"] {{
@@ -326,13 +330,13 @@ def get_stylesheet() -> str:
     
     QScrollBar:vertical {{
         background-color: transparent;
-        width: 8px;
+        width: 6px;
         margin: {s.SM};
     }}
     
     QScrollBar::handle:vertical {{
         background-color: {c.BORDER_MEDIUM};
-        border-radius: 4px;
+        border-radius: 3px;
         min-height: 40px;
     }}
     
@@ -350,13 +354,13 @@ def get_stylesheet() -> str:
     
     QScrollBar:horizontal {{
         background-color: transparent;
-        height: 8px;
+        height: 6px;
         margin: {s.SM};
     }}
     
     QScrollBar::handle:horizontal {{
         background-color: {c.BORDER_MEDIUM};
-        border-radius: 4px;
+        border-radius: 3px;
         min-width: 40px;
     }}
     
@@ -378,7 +382,7 @@ def get_stylesheet() -> str:
     }}
     
     QStatusBar {{
-        background-color: {c.BG_SECONDARY};
+        background-color: {c.BG_PRIMARY};
         border-top: 1px solid {c.BORDER_SUBTLE};
         padding: {s.SM} {s.LG};
     }}
@@ -389,7 +393,7 @@ def get_stylesheet() -> str:
     }}
     
     QComboBox {{
-        background-color: {c.BG_SECONDARY};
+        background-color: {c.BG_PRIMARY};
         border: 1px solid {c.BORDER_SUBTLE};
         border-radius: {r.LG};
         padding: {s.MD} {s.LG};
@@ -417,8 +421,8 @@ def get_stylesheet() -> str:
     }}
     
     QComboBox QAbstractItemView {{
-        background-color: {c.BG_SECONDARY};
-        border: 1px solid {c.BORDER_MEDIUM};
+        background-color: {c.BG_PRIMARY};
+        border: 1px solid {c.BORDER_SUBTLE};
         border-radius: {r.LG};
         selection-background-color: {c.BG_HOVER};
         selection-color: {c.TEXT_PRIMARY};
@@ -516,17 +520,18 @@ def get_stylesheet() -> str:
     }}
     
     QFrame[class="card"] {{
-        background-color: {c.BG_SECONDARY};
+        background-color: {c.BG_PRIMARY};
         border: 1px solid {c.BORDER_SUBTLE};
         border-radius: {r.XL};
     }}
     
     QFrame[class="card"]:hover {{
         border-color: {c.BORDER_MEDIUM};
+        background-color: {c.BG_SECONDARY};
     }}
     
     QFrame[class="card"][selected="true"] {{
-        background-color: {c.BG_HOVER};
+        background-color: {c.BG_SECONDARY};
         border-color: {c.ACCENT_PRIMARY};
     }}
     
@@ -550,8 +555,8 @@ def get_modal_stylesheet() -> str:
     
     return f'''
     QDialog {{
-        background-color: {c.BG_SECONDARY};
-        border: 1px solid {c.BORDER_MEDIUM};
+        background-color: {c.BG_PRIMARY};
+        border: 1px solid {c.BORDER_SUBTLE};
         border-radius: {r.XL};
     }}
     
@@ -567,7 +572,7 @@ def get_modal_stylesheet() -> str:
     }}
     
     QLineEdit#modalInput {{
-        background-color: {c.BG_TERTIARY};
+        background-color: {c.BG_SECONDARY};
         border: 1px solid {c.BORDER_SUBTLE};
         border-radius: {r.LG};
         padding: {s.LG} {s.XL};
@@ -577,7 +582,7 @@ def get_modal_stylesheet() -> str:
     
     QLineEdit#modalInput:focus {{
         border-color: {c.ACCENT_PRIMARY};
-        background-color: {c.BG_SECONDARY};
+        background-color: {c.BG_PRIMARY};
     }}
     
     QPushButton#modalPrimary {{
@@ -587,7 +592,7 @@ def get_modal_stylesheet() -> str:
         padding: {s.MD} {s.XL};
         min-width: 80px;
         font-weight: {f.WEIGHT_SEMIBOLD};
-        color: {c.BG_PRIMARY};
+        color: white;
     }}
     
     QPushButton#modalPrimary:hover {{
@@ -595,8 +600,8 @@ def get_modal_stylesheet() -> str:
     }}
     
     QPushButton#modalSecondary {{
-        background-color: {c.BG_HOVER};
-        border: none;
+        background-color: {c.BG_SECONDARY};
+        border: 1px solid {c.BORDER_SUBTLE};
         border-radius: {r.LG};
         padding: {s.MD} {s.XL};
         min-width: 80px;
@@ -605,7 +610,7 @@ def get_modal_stylesheet() -> str:
     }}
     
     QPushButton#modalSecondary:hover {{
-        background-color: {c.BG_ACTIVE};
+        background-color: {c.BG_HOVER};
         color: {c.TEXT_PRIMARY};
     }}
     
@@ -616,11 +621,11 @@ def get_modal_stylesheet() -> str:
         padding: {s.MD} {s.XL};
         min-width: 80px;
         font-weight: {f.WEIGHT_SEMIBOLD};
-        color: {c.BG_PRIMARY};
+        color: white;
     }}
     
     QPushButton#modalDanger:hover {{
-        background-color: #f5c2e7;
+        background-color: #ef4444;
     }}
     '''
 

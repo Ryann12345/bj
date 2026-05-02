@@ -133,6 +133,119 @@ class NoteCardWidget(QFrame):
         super().mousePressEvent(event)
 
 
+class TrashNoteCardWidget(QFrame):
+    restore_requested = pyqtSignal(int)
+    permanent_delete_requested = pyqtSignal(int)
+    
+    def __init__(self, note: Note, is_selected: bool = False, parent=None):
+        super().__init__(parent)
+        self.note = note
+        self._is_selected = is_selected
+        self._setup_ui()
+    
+    def _setup_ui(self):
+        self.setObjectName('trashNoteCard')
+        self.setMinimumHeight(72)
+        self.setMaximumHeight(88)
+        self._update_style()
+        
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(6)
+        
+        top_row = QHBoxLayout()
+        top_row.setSpacing(8)
+        
+        title_label = QLabel(self.note.title)
+        title_label.setStyleSheet(f'''
+            font-size: {ThemeFont.SIZE_LG};
+            font-weight: {ThemeFont.WEIGHT_SEMIBOLD};
+            color: {ThemeColors.TEXT_MUTED};
+            text-decoration: line-through;
+        ''')
+        top_row.addWidget(title_label, 1)
+        
+        time_label = QLabel(self.note.deleted_at.strftime('%m-%d %H:%M') if self.note.deleted_at else '')
+        time_label.setStyleSheet(f'''
+            font-size: {ThemeFont.SIZE_XS};
+            color: {ThemeColors.TEXT_MUTED};
+        ''')
+        time_label.setMaximumWidth(70)
+        top_row.addWidget(time_label)
+        
+        layout.addLayout(top_row)
+        
+        bottom_row = QHBoxLayout()
+        bottom_row.setSpacing(8)
+        
+        if self.note.content:
+            preview = self.note.content[:60].replace('\n', ' ').strip()
+            if preview:
+                preview_label = QLabel(preview + ('...' if len(preview) >= 60 else ''))
+                preview_label.setStyleSheet(f'''
+                    font-size: {ThemeFont.SIZE_SM};
+                    color: {ThemeColors.TEXT_MUTED};
+                ''')
+                bottom_row.addWidget(preview_label, 1)
+        
+        bottom_row.addStretch()
+        
+        restore_btn = QPushButton('恢复')
+        restore_btn.setStyleSheet(f'''
+            QPushButton {{
+                background-color: {ThemeColors.ACCENT_SECONDARY};
+                color: white;
+                border: none;
+                border-radius: {ThemeRadius.MD};
+                padding: 4px 12px;
+                font-size: {ThemeFont.SIZE_SM};
+                font-weight: {ThemeFont.WEIGHT_MEDIUM};
+            }}
+            QPushButton:hover {{
+                background-color: {ThemeColors.ACCENT_PRIMARY};
+            }}
+        ''')
+        restore_btn.setCursor(Qt.PointingHandCursor)
+        restore_btn.clicked.connect(lambda: self.restore_requested.emit(self.note.id))
+        bottom_row.addWidget(restore_btn)
+        
+        delete_btn = QPushButton('永久删除')
+        delete_btn.setStyleSheet(f'''
+            QPushButton {{
+                background-color: {ThemeColors.ACCENT_ERROR};
+                color: white;
+                border: none;
+                border-radius: {ThemeRadius.MD};
+                padding: 4px 12px;
+                font-size: {ThemeFont.SIZE_SM};
+                font-weight: {ThemeFont.WEIGHT_MEDIUM};
+            }}
+            QPushButton:hover {{
+                background-color: #ef4444;
+            }}
+        ''')
+        delete_btn.setCursor(Qt.PointingHandCursor)
+        delete_btn.clicked.connect(lambda: self.permanent_delete_requested.emit(self.note.id))
+        bottom_row.addWidget(delete_btn)
+        
+        layout.addLayout(bottom_row)
+    
+    def _update_style(self):
+        self.setStyleSheet(f'''
+            #trashNoteCard {{
+                background-color: {ThemeColors.BG_SECONDARY};
+                border: 1px solid {ThemeColors.BORDER_SUBTLE};
+                border-radius: {ThemeRadius.LG};
+                opacity: 0.8;
+            }}
+            #trashNoteCard:hover {{
+                background-color: {ThemeColors.BG_HOVER};
+                border: 1px solid {ThemeColors.BORDER_MEDIUM};
+                opacity: 1;
+            }}
+        ''')
+
+
 class TagChipWidget(QFrame):
     clicked = pyqtSignal(str)
     
@@ -315,7 +428,7 @@ class ToolBar(QFrame):
 class CustomTabBar(QFrame):
     tab_changed = pyqtSignal(int)
     
-    TAB_LABELS = ['📝 全部', '🕐 最近', '⭐ 收藏', '🏷️ 标签']
+    TAB_LABELS = ['📝 全部', '🕐 最近', '⭐ 收藏', '🏷️ 标签', '🗑️ 回收站']
     
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -487,6 +600,9 @@ class LeftPanel(QWidget):
             self._current_tag_filter = None
         elif '标签' in tab_labels[index]:
             self._current_filter = 'tags'
+        elif '回收站' in tab_labels[index]:
+            self._current_filter = 'trash'
+            self._current_tag_filter = None
         self.refresh_all()
     
     def _show_sort_menu(self):
@@ -635,7 +751,7 @@ class LeftPanel(QWidget):
         from .dialogs import ConfirmDialog
         dialog = ConfirmDialog(
             f'确定要删除笔记 "{note.title}" 吗？',
-            '此操作不可恢复。',
+            '笔记将移至回收站，可随时恢复。',
             '删除',
             self
         )
@@ -645,6 +761,36 @@ class LeftPanel(QWidget):
                 self._selected_note_id = None
             self.note_deleted.emit(note_id)
             self.refresh_all()
+    
+    def _on_restore_note(self, note_id: int):
+        from PyQt5.QtWidgets import QMessageBox
+        note = self.note_service.db_ops.get_note_by_id(note_id, include_deleted=True)
+        if not note:
+            return
+        
+        if self.note_service.restore_note(note_id):
+            QMessageBox.information(self, '恢复成功', f'笔记 "{note.title}" 已成功恢复。')
+            self.refresh_all()
+    
+    def _on_permanent_delete_note(self, note_id: int):
+        from PyQt5.QtWidgets import QMessageBox
+        from .dialogs import ConfirmDialog
+        
+        note = self.note_service.db_ops.get_note_by_id(note_id, include_deleted=True)
+        if not note:
+            return
+        
+        dialog = ConfirmDialog(
+            f'确定要永久删除笔记 "{note.title}" 吗？',
+            '此操作不可恢复，笔记将被永久删除。',
+            '永久删除',
+            self
+        )
+        
+        if dialog.exec_() == ConfirmDialog.Accepted:
+            if self.note_service.permanent_delete_note(note_id):
+                QMessageBox.information(self, '删除成功', f'笔记 "{note.title}" 已永久删除。')
+                self.refresh_all()
     
     def _clear_tag_filter(self):
         self._current_tag_filter = None
@@ -763,9 +909,50 @@ class LeftPanel(QWidget):
             chip.clicked.connect(self._on_tag_chip_clicked)
             self.scroll_layout.insertWidget(self.scroll_layout.count() - 1, chip)
     
+    def _populate_trash(self):
+        for i in reversed(range(self.scroll_layout.count())):
+            item = self.scroll_layout.itemAt(i)
+            if item.widget():
+                item.widget().deleteLater()
+        
+        notes = self.note_service.get_deleted_notes()
+        
+        if not notes:
+            empty_widget = QFrame()
+            empty_widget.setMinimumHeight(120)
+            empty_layout = QVBoxLayout(empty_widget)
+            empty_layout.setAlignment(Qt.AlignCenter)
+            
+            empty_icon = QLabel('🗑️')
+            empty_icon.setStyleSheet(f'font-size: 32px;')
+            empty_icon.setAlignment(Qt.AlignCenter)
+            empty_layout.addWidget(empty_icon)
+            
+            empty_text = QLabel('回收站为空')
+            empty_text.setStyleSheet(f'''
+                font-size: {ThemeFont.SIZE_SM};
+                color: {ThemeColors.TEXT_MUTED};
+            ''')
+            empty_text.setAlignment(Qt.AlignCenter)
+            empty_layout.addWidget(empty_text)
+            
+            self.scroll_layout.insertWidget(0, empty_widget)
+            return
+        
+        for note in notes:
+            is_selected = self._selected_note_id == note.id
+            card = TrashNoteCardWidget(note, is_selected)
+            card.restore_requested.connect(self._on_restore_note)
+            card.permanent_delete_requested.connect(self._on_permanent_delete_note)
+            self.scroll_layout.insertWidget(self.scroll_layout.count() - 1, card)
+    
     def refresh_all(self):
         if self._current_filter == 'tags':
             self._populate_tags()
+            return
+        
+        if self._current_filter == 'trash':
+            self._populate_trash()
             return
         
         sort_by = self._sort_by
