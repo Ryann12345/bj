@@ -1,5 +1,5 @@
 from PyQt5.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QTextEdit, QLineEdit,
+    QWidget, QVBoxLayout, QHBoxLayout, QTextEdit, QTextBrowser, QLineEdit,
     QPushButton, QTabWidget, QSplitter, QFrame, QLabel,
     QToolButton, QMenu, QAction, QMessageBox, QInputDialog
 )
@@ -43,7 +43,7 @@ class MarkdownEditor(QTextEdit):
         self.setTextCursor(cursor)
 
 
-class MarkdownPreview(QTextEdit):
+class MarkdownPreview(QTextBrowser):
     link_clicked = pyqtSignal(str)
     
     def __init__(self, markdown_parser: MarkdownParser, parent=None):
@@ -53,17 +53,17 @@ class MarkdownPreview(QTextEdit):
     
     def _setup_ui(self):
         self.setReadOnly(True)
-        self.setAcceptRichText(True)
-        self.setLineWrapMode(QTextEdit.WidgetWidth)
+        self.setOpenExternalLinks(False)
+        self.setOpenLinks(False)
+        self.setLineWrapMode(QTextBrowser.WidgetWidth)
         self.setStyleSheet('''
-            QTextEdit {
+            QTextBrowser {
                 background-color: #1e1e1e;
                 border: none;
                 padding: 20px;
             }
         ''')
         
-        self.setOpenLinks(False)
         self.anchorClicked.connect(self._on_anchor_clicked)
     
     def _on_anchor_clicked(self, url):
