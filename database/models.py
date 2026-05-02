@@ -11,19 +11,32 @@ class Note:
     created_at: datetime = field(default_factory=datetime.now)
     updated_at: datetime = field(default_factory=datetime.now)
     is_favorite: bool = False
+    is_deleted: bool = False
+    deleted_at: Optional[datetime] = None
     tags: List['Tag'] = field(default_factory=list)
     
     @classmethod
     def from_row(cls, row):
         if row is None:
             return None
+        
+        deleted_at = None
+        if 'deleted_at' in row.keys() and row['deleted_at']:
+            deleted_at = row['deleted_at'] if isinstance(row['deleted_at'], datetime) else datetime.fromisoformat(row['deleted_at'])
+        
+        is_deleted = False
+        if 'is_deleted' in row.keys():
+            is_deleted = bool(row['is_deleted'])
+        
         return cls(
             id=row['id'],
             title=row['title'],
             content=row['content'],
             created_at=row['created_at'] if isinstance(row['created_at'], datetime) else datetime.fromisoformat(row['created_at']),
             updated_at=row['updated_at'] if isinstance(row['updated_at'], datetime) else datetime.fromisoformat(row['updated_at']),
-            is_favorite=bool(row['is_favorite'])
+            is_favorite=bool(row['is_favorite']),
+            is_deleted=is_deleted,
+            deleted_at=deleted_at
         )
 
 

@@ -1,8 +1,10 @@
 from PyQt5.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QSplitter,
     QMessageBox, QStatusBar, QMenuBar, QMenu, QAction, QToolBar,
-    QInputDialog
+    QInputDialog, QFileDialog
 )
+import os
+from datetime import datetime
 from PyQt5.QtCore import Qt, QSize
 from PyQt5.QtGui import QIcon, QKeySequence
 from typing import Optional
@@ -83,6 +85,23 @@ class MainWindow(QMainWindow):
         
         file_menu.addSeparator()
         
+        import_action = QAction('导入 Markdown(&I)', self)
+        import_action.setShortcut('Ctrl+I')
+        import_action.triggered.connect(self._import_markdown)
+        file_menu.addAction(import_action)
+        
+        export_action = QAction('导出当前笔记(&E)', self)
+        export_action.setShortcut('Ctrl+E')
+        export_action.triggered.connect(self._export_current_note)
+        file_menu.addAction(export_action)
+        
+        export_all_action = QAction('导出所有笔记(&A)', self)
+        export_all_action.setShortcut('Ctrl+Shift+E')
+        export_all_action.triggered.connect(self._export_all_notes)
+        file_menu.addAction(export_all_action)
+        
+        file_menu.addSeparator()
+        
         exit_action = QAction('退出(&X)', self)
         exit_action.setShortcut(QKeySequence.Quit)
         exit_action.triggered.connect(self.close)
@@ -105,7 +124,7 @@ class MainWindow(QMainWindow):
         view_menu = menubar.addMenu('视图(&V)')
         
         toggle_view_mode_action = QAction('切换视图模式(&V)', self)
-        toggle_view_mode_action.setShortcut('Ctrl+E')
+        toggle_view_mode_action.setShortcut('Ctrl+Shift+V')
         toggle_view_mode_action.triggered.connect(self._toggle_view_mode)
         view_menu.addAction(toggle_view_mode_action)
         
@@ -137,12 +156,21 @@ class MainWindow(QMainWindow):
         self.right_panel.tags_updated.connect(self._on_tags_updated)
     
     def _on_note_selected(self, note_id: int):
+        if self._current_note_id == note_id:
+            return
+        
+        self._current_note_id = note_id
+        self.center_panel.clear_note()
+        self.right_panel.clear_note()
+        
         note = self.note_service.get_note(note_id)
         if note:
-            self._current_note_id = note_id
             self.center_panel.load_note(note)
             self.right_panel.load_note(note)
             self.statusBar().showMessage(f'已打开: {note.title}')
+        else:
+            self._current_note_id = None
+            self.statusBar().showMessage('笔记不存在或已删除')
     
     def _on_note_created(self, note_id: int):
         self.statusBar().showMessage('笔记已创建')
@@ -282,3 +310,153 @@ class MainWindow(QMainWindow):
     def showEvent(self, event):
         super().showEvent(event)
         self.left_panel.refresh_all()
+    
+    def _import_markdown(self):
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            '导入 Markdown 文件',
+            '',
+            'Markdown 文件 (*.md);;所有文件 (*.*)'
+        )
+        
+        if not file_path:
+            return
+        
+        try:
+            with open(file_path, 'r', encoding='utf-8') as f:
+                content = f.read()
+            
+            file_name = os.path.basename(file_path)
+            title = os.path.splitext(file_name)[0]
+            
+            existing_note = self.note_service.db_ops.get_note_by_title(title)
+            if existing_note:
+                reply = QMessageBox.question(
+                    self,
+                    '笔记已存在',
+                    f'已存在标题为 "{title}" 的笔记。\n\n是否覆盖现有笔记？',
+                    QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel,
+                    QMessageBox.Cancel
+                )
+                
+                if reply == QMessageBox.Cancel:
+                    return
+                elif reply == QMessageBox.Yes:
+                    self.note_service.update_note(existing_note, content=content)
+                    self._on_note_selected(existing_note.id)
+                    self.left_panel.select_note_by_id(existing_note.id)
+                    QMessageBox.information(self, '导入成功', f'笔记 "{title}" 已成功更新。')
+                    return
+            
+            note = self.note_service.create_note(title, content)
+            self._on_note_selected(note.id)
+            self.left_panel.select_note_by_id(note.id)
+            QMessageBox.information(self, '导入成功', f'笔记 "{title}" 已成功导入。')
+            
+        except Exception as e:
+            QMessageBox.warning(self, '导入失败', f'导入文件时发生错误：\n{str(e)}')
+    
+    def _export_current_note(self):
+        if not self._current_note_id:
+            QMessageBox.information(self, '提示', '请先选择要导出的笔记')
+            return
+        
+        note = self.note_service.get_note(self._current_note_id)
+        if not note:
+            return
+        
+        file_path, _ = QFileDialog.getSaveFileName(
+            self,
+            '导出笔记',
+            f'{note.title}.md',
+            'Markdown 文件 (*.md);;所有文件 (*.*)'
+        )
+        
+        if not file_path:
+            return
+        
+        try:
+            editor_content = self.center_panel.editor.toPlainText()
+            editor_title = self.center_panel.title_edit.text().strip()
+            
+            if editor_content != note.content or editor_title != note.title:
+                reply = QMessageBox.question(
+                    self,
+                    '未保存的更改',
+                    '当前笔记有未保存的更改。\n\n是否保存后再导出？',
+                    QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel,
+                    QMessageBox.Yes
+                )
+                
+                if reply == QMessageBox.Cancel:
+                    return
+                elif reply == QMessageBox.Yes:
+                    try:
+                        self.note_service.update_note(
+                            note,
+                            title=editor_title,
+                            content=editor_content
+                        )
+                    except ValueError as e:
+                        QMessageBox.warning(self, '保存失败', str(e))
+                        return
+            
+            export_content = f'# {note.title}\n\n{note.content}'
+            
+            with open(file_path, 'w', encoding='utf-8') as f:
+                f.write(export_content)
+            
+            QMessageBox.information(self, '导出成功', f'笔记已成功导出到：\n{file_path}')
+            
+        except Exception as e:
+            QMessageBox.warning(self, '导出失败', f'导出文件时发生错误：\n{str(e)}')
+    
+    def _export_all_notes(self):
+        folder_path = QFileDialog.getExistingDirectory(
+            self,
+            '选择导出目录',
+            ''
+        )
+        
+        if not folder_path:
+            return
+        
+        try:
+            notes = self.note_service.get_all_notes()
+            
+            if not notes:
+                QMessageBox.information(self, '提示', '没有可导出的笔记')
+                return
+            
+            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+            export_folder = os.path.join(folder_path, f'knowledge_export_{timestamp}')
+            os.makedirs(export_folder, exist_ok=True)
+            
+            exported_count = 0
+            for note in notes:
+                safe_title = "".join(c for c in note.title if c.isalnum() or c in (' ', '-', '_', '.')).strip()
+                if not safe_title:
+                    safe_title = f'note_{note.id}'
+                
+                file_path = os.path.join(export_folder, f'{safe_title}.md')
+                
+                counter = 1
+                while os.path.exists(file_path):
+                    file_path = os.path.join(export_folder, f'{safe_title}_{counter}.md')
+                    counter += 1
+                
+                export_content = f'# {note.title}\n\n{note.content}'
+                
+                with open(file_path, 'w', encoding='utf-8') as f:
+                    f.write(export_content)
+                
+                exported_count += 1
+            
+            QMessageBox.information(
+                self,
+                '导出成功',
+                f'已成功导出 {exported_count} 个笔记到：\n{export_folder}'
+            )
+            
+        except Exception as e:
+            QMessageBox.warning(self, '导出失败', f'导出文件时发生错误：\n{str(e)}')
