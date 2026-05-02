@@ -48,6 +48,15 @@ class NoteService:
     def delete_note(self, note_id: int) -> bool:
         return self.db_ops.delete_note(note_id)
     
+    def restore_note(self, note_id: int) -> bool:
+        return self.db_ops.restore_note(note_id)
+    
+    def permanent_delete_note(self, note_id: int) -> bool:
+        return self.db_ops.permanent_delete_note(note_id)
+    
+    def get_deleted_notes(self):
+        return self.db_ops.get_deleted_notes()
+    
     def get_all_notes(self, sort_by: str = 'updated_at', ascending: bool = False) -> List[Note]:
         return self.db_ops.get_all_notes(sort_by, ascending)
     
