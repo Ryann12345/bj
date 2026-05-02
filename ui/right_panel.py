@@ -299,7 +299,14 @@ class TagsSection(QFrame):
         if self.empty_tags_label.parent():
             self.tags_layout.removeWidget(self.empty_tags_label)
         
-        if not note or not note.tags:
+        if not note:
+            self.tags_layout.addWidget(self.empty_tags_label)
+            self.add_tag_input.setEnabled(False)
+            return
+        
+        self.add_tag_input.setEnabled(True)
+        
+        if not note.tags:
             self.tags_layout.addWidget(self.empty_tags_label)
             return
         

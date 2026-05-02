@@ -25,7 +25,6 @@ class NoteCardWidget(QFrame):
     def _setup_ui(self):
         self.setObjectName('noteCard')
         self.setMinimumHeight(72)
-        self.setMaximumHeight(88)
         self._update_style()
         
         layout = QVBoxLayout(self)
