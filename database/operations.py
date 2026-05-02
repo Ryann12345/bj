@@ -22,18 +22,24 @@ class DatabaseOperations:
         self.db.commit()
         return self.get_note_by_id(note_id)
     
-    def get_note_by_id(self, note_id: int) -> Optional[Note]:
+    def get_note_by_id(self, note_id: int, include_deleted: bool = False) -> Optional[Note]:
         cursor = self.conn.cursor()
-        cursor.execute('SELECT * FROM notes WHERE id = ?', (note_id,))
+        if include_deleted:
+            cursor.execute('SELECT * FROM notes WHERE id = ?', (note_id,))
+        else:
+            cursor.execute('SELECT * FROM notes WHERE id = ? AND is_deleted = 0', (note_id,))
         row = cursor.fetchone()
         note = Note.from_row(row)
         if note:
             note.tags = self.get_note_tags(note_id)
         return note
     
-    def get_note_by_title(self, title: str) -> Optional[Note]:
+    def get_note_by_title(self, title: str, include_deleted: bool = False) -> Optional[Note]:
         cursor = self.conn.cursor()
-        cursor.execute('SELECT * FROM notes WHERE title = ?', (title,))
+        if include_deleted:
+            cursor.execute('SELECT * FROM notes WHERE title = ?', (title,))
+        else:
+            cursor.execute('SELECT * FROM notes WHERE title = ? AND is_deleted = 0', (title,))
         row = cursor.fetchone()
         note = Note.from_row(row)
         if note:
@@ -44,26 +50,66 @@ class DatabaseOperations:
         cursor = self.conn.cursor()
         now = datetime.now()
         cursor.execute(
-            'UPDATE notes SET title = ?, content = ?, updated_at = ?, is_favorite = ? WHERE id = ?',
-            (note.title, note.content, now, 1 if note.is_favorite else 0, note.id)
+            'UPDATE notes SET title = ?, content = ?, updated_at = ?, is_favorite = ?, is_deleted = ?, deleted_at = ? WHERE id = ?',
+            (note.title, note.content, now, 1 if note.is_favorite else 0, 
+             1 if note.is_deleted else 0, note.deleted_at, note.id)
         )
         self.db.commit()
-        return self.get_note_by_id(note.id)
+        return self.get_note_by_id(note.id, include_deleted=True)
     
-    def delete_note(self, note_id: int) -> bool:
+    def soft_delete_note(self, note_id: int) -> bool:
+        cursor = self.conn.cursor()
+        now = datetime.now()
+        cursor.execute(
+            'UPDATE notes SET is_deleted = 1, deleted_at = ? WHERE id = ? AND is_deleted = 0',
+            (now, note_id)
+        )
+        deleted = cursor.rowcount > 0
+        self.db.commit()
+        return deleted
+    
+    def restore_note(self, note_id: int) -> bool:
+        cursor = self.conn.cursor()
+        cursor.execute(
+            'UPDATE notes SET is_deleted = 0, deleted_at = NULL WHERE id = ? AND is_deleted = 1',
+            (note_id,)
+        )
+        restored = cursor.rowcount > 0
+        self.db.commit()
+        return restored
+    
+    def permanent_delete_note(self, note_id: int) -> bool:
         cursor = self.conn.cursor()
         cursor.execute('DELETE FROM notes WHERE id = ?', (note_id,))
         deleted = cursor.rowcount > 0
         self.db.commit()
         return deleted
     
-    def get_all_notes(self, sort_by: str = 'updated_at', ascending: bool = False) -> List[Note]:
+    def delete_note(self, note_id: int) -> bool:
+        return self.soft_delete_note(note_id)
+    
+    def get_all_notes(self, sort_by: str = 'updated_at', ascending: bool = False, include_deleted: bool = False) -> List[Note]:
         cursor = self.conn.cursor()
         order_direction = 'ASC' if ascending else 'DESC'
         valid_sort_columns = ['updated_at', 'created_at', 'title']
         if sort_by not in valid_sort_columns:
             sort_by = 'updated_at'
-        cursor.execute(f'SELECT * FROM notes ORDER BY {sort_by} {order_direction}')
+        
+        if include_deleted:
+            cursor.execute(f'SELECT * FROM notes ORDER BY {sort_by} {order_direction}')
+        else:
+            cursor.execute(f'SELECT * FROM notes WHERE is_deleted = 0 ORDER BY {sort_by} {order_direction}')
+        
+        notes = []
+        for row in cursor.fetchall():
+            note = Note.from_row(row)
+            note.tags = self.get_note_tags(note.id)
+            notes.append(note)
+        return notes
+    
+    def get_deleted_notes(self) -> List[Note]:
+        cursor = self.conn.cursor()
+        cursor.execute('SELECT * FROM notes WHERE is_deleted = 1 ORDER BY deleted_at DESC')
         notes = []
         for row in cursor.fetchall():
             note = Note.from_row(row)
@@ -73,7 +119,7 @@ class DatabaseOperations:
     
     def get_favorite_notes(self) -> List[Note]:
         cursor = self.conn.cursor()
-        cursor.execute('SELECT * FROM notes WHERE is_favorite = 1 ORDER BY updated_at DESC')
+        cursor.execute('SELECT * FROM notes WHERE is_favorite = 1 AND is_deleted = 0 ORDER BY updated_at DESC')
         notes = []
         for row in cursor.fetchall():
             note = Note.from_row(row)
@@ -81,13 +127,21 @@ class DatabaseOperations:
             notes.append(note)
         return notes
     
-    def search_notes(self, query: str) -> List[Note]:
+    def search_notes(self, query: str, include_deleted: bool = False) -> List[Note]:
         cursor = self.conn.cursor()
         search_pattern = f'%{query}%'
-        cursor.execute(
-            'SELECT * FROM notes WHERE title LIKE ? OR content LIKE ? ORDER BY updated_at DESC',
-            (search_pattern, search_pattern)
-        )
+        
+        if include_deleted:
+            cursor.execute(
+                'SELECT * FROM notes WHERE title LIKE ? OR content LIKE ? ORDER BY updated_at DESC',
+                (search_pattern, search_pattern)
+            )
+        else:
+            cursor.execute(
+                'SELECT * FROM notes WHERE (title LIKE ? OR content LIKE ?) AND is_deleted = 0 ORDER BY updated_at DESC',
+                (search_pattern, search_pattern)
+            )
+        
         notes = []
         for row in cursor.fetchall():
             note = Note.from_row(row)
@@ -203,6 +257,7 @@ class DatabaseOperations:
         cursor.execute(f'''
             SELECT n.* FROM notes n
             JOIN recent_notes rn ON n.id = rn.note_id
+            WHERE n.is_deleted = 0
             ORDER BY rn.accessed_at DESC
             LIMIT {limit}
         ''')
